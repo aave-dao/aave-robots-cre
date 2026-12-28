@@ -1,0 +1,31 @@
+workflows/fee-shares-minter/offchain/workflow.test.ts
+  s_1d552859cc8b56::t_2b3bd08ab9ecc3 174,180
+foundry.lock
+  s_1d552859cc8b56::t_750ab86a31a553 3
+lib/aave-helpers
+  s_79e3d107a8acef::t_d771ea9a83ce88 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "91337be77cb771973ae2ab3733e05cc8bdd169c4",
+  "prompts": {},
+  "sessions": {
+    "s_1d552859cc8b56": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ae89c4a1-fa31-4554-b639-3de50cd00905",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "AyushKaul <ayushk.kaul3@gmail.com>"
+    },
+    "s_79e3d107a8acef": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7d3eb8b5-2634-4f3c-823d-d9e325ec4cc4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "AyushKaul <ayushk.kaul3@gmail.com>"
+    }
+  }
+}
