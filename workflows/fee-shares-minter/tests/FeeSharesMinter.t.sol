@@ -33,12 +33,14 @@ contract FeeSharesMinterTest is Test {
   uint256 internal constant HAPPY_PREVIEW_SHARES = 90e18;
 
   address internal guardian;
+  address internal feeReceiver;
   address internal bob;
   address internal anyone;
 
   function setUp() public {
     admin = makeAddr('admin');
     guardian = makeAddr('guardian');
+    feeReceiver = makeAddr('feeReceiver');
     bob = makeAddr('bob');
     anyone = makeAddr('anyone');
     hub = makeAddr('hub');
@@ -256,6 +258,14 @@ contract FeeSharesMinterTest is Test {
     _assertCanMint(true);
 
     MockHubHelpers.setPreviewShares(hub, ASSET_ID, HAPPY_FEES, 0);
+    _assertCanMint(false);
+  }
+
+  function test_canMint_returnsFalse_whenFeeReceiverInactive() public {
+    _setupHappyPath();
+    _assertCanMint(true);
+
+    MockHubHelpers.setFeeReceiver(hub, ASSET_ID, feeReceiver, false);
     _assertCanMint(false);
   }
 
@@ -542,6 +552,7 @@ contract FeeSharesMinterTest is Test {
     MockHubHelpers.setAddedAssets(h, assetId, HAPPY_ADDED);
     MockHubHelpers.setAccruedFees(h, assetId, HAPPY_FEES);
     MockHubHelpers.setPreviewShares(h, assetId, HAPPY_FEES, HAPPY_PREVIEW_SHARES);
+    MockHubHelpers.setFeeReceiver(h, assetId, feeReceiver, true);
   }
 
   function _assertCanMint(bool expected) internal view {

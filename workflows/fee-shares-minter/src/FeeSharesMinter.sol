@@ -103,7 +103,8 @@ contract FeeSharesMinter is IFeeSharesMinter, OwnableWithGuardian, Rescuable {
   /// - an active threshold is set (in `(0, PercentageMath.PERCENTAGE_FACTOR]`);
   /// - the hub has added assets for the id (`getAddedAssets > 0`);
   /// - the accrued-fees-to-added-assets ratio is at least the threshold;
-  /// - the accrued fees preview to a non-zero amount of shares (`previewAddByAssets > 0`).
+  /// - the accrued fees preview to a non-zero amount of shares (`previewAddByAssets > 0`);
+  /// - the asset's fee receiver is an active spoke (`mintFeeShares` reverts otherwise).
   function _canMint(address hub, uint256 assetId) internal view virtual returns (bool) {
     uint16 feesToAssetsThreshold = _feesToAssetsThreshold[hub][assetId];
     if (!_isActiveThreshold(feesToAssetsThreshold)) return false;
@@ -114,8 +115,10 @@ contract FeeSharesMinter is IFeeSharesMinter, OwnableWithGuardian, Rescuable {
 
     if (totalAddedAssets == 0) return false;
     if (accruedFees.percentDivDown(totalAddedAssets) < feesToAssetsThreshold) return false;
+    if (targetHub.previewAddByAssets(assetId, accruedFees) == 0) return false;
 
-    return targetHub.previewAddByAssets(assetId, accruedFees) > 0;
+    address feeReceiver = targetHub.getAssetConfig(assetId).feeReceiver;
+    return targetHub.getSpokeConfig(assetId, feeReceiver).active;
   }
 
   function _isActiveThreshold(uint16 feesToAssetsThreshold) internal pure returns (bool) {
