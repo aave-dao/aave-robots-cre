@@ -125,6 +125,65 @@ contract FeeSharesMinterForkTest is Test {
     assertFalse(minter.canMint(address(hub), assetId));
   }
 
+  function test_fork_onReport_skipsInactiveFeeReceiver_andMintsRest() public {
+    skip(365 days); // accrue enough fees for several assets to be mintable
+    bytes memory checkData = _enableAllAssets();
+
+    (, bytes memory performData) = minter.checkUpkeep(checkData);
+    IFeeSharesMinter.HubAssetPair[] memory pairs = abi.decode(
+      performData,
+      (IFeeSharesMinter.HubAssetPair[])
+    );
+    assertGt(pairs.length, 1);
+
+    uint256 assetId = pairs[0].assetId;
+    address feeReceiver = hub.getAssetConfig(assetId).feeReceiver;
+    uint256 accruedFees = hub.getAssetAccruedFees(assetId);
+
+    vm.prank(accessManager.getRoleMember(Roles.ACCESS_MANAGER_ADMIN_ROLE, 0));
+    accessManager.grantRole(Roles.HUB_CONFIGURATOR_DOMAIN_ADMIN_ROLE, address(this), 0);
+    AaveV4Ethereum.HUB_CONFIGURATOR.deactivateAsset(address(hub), assetId);
+    assertFalse(hub.getSpokeConfig(assetId, feeReceiver).active);
+
+    assertFalse(minter.canMint(address(hub), assetId));
+    (, bytes memory newPerformData) = minter.checkUpkeep(checkData);
+    IFeeSharesMinter.HubAssetPair[] memory expectedPairs = new IFeeSharesMinter.HubAssetPair[](
+      pairs.length - 1
+    );
+    for (uint256 i = 0; i < expectedPairs.length; i++) {
+      expectedPairs[i] = pairs[i + 1];
+    }
+    assertEq(newPerformData, abi.encode(expectedPairs));
+
+    // the report still includes the deactivated asset
+    vm.prank(anyone);
+    minter.onReport('', performData);
+
+    assertEq(hub.getAssetAccruedFees(assetId), accruedFees);
+    for (uint256 i = 1; i < pairs.length; i++) {
+      assertEq(hub.getAssetAccruedFees(pairs[i].assetId), 0);
+    }
+
+    AaveV4Ethereum.HUB_CONFIGURATOR.updateSpokeActive(address(hub), assetId, feeReceiver, true);
+    assertTrue(minter.canMint(address(hub), assetId));
+
+    vm.prank(anyone);
+    minter.onReport('', abi.encode(_pairsOne(address(hub), assetId)));
+    assertEq(hub.getAssetAccruedFees(assetId), 0);
+  }
+
+  function _enableAllAssets() internal returns (bytes memory) {
+    uint256 assetCount = hub.getAssetCount();
+    IFeeSharesMinter.HubAssetPair[] memory pairs = new IFeeSharesMinter.HubAssetPair[](assetCount);
+    vm.startPrank(owner);
+    for (uint256 i = 0; i < assetCount; i++) {
+      minter.updateFeesToAssetsThreshold(address(hub), i, 1);
+      pairs[i] = IFeeSharesMinter.HubAssetPair(address(hub), i);
+    }
+    vm.stopPrank();
+    return abi.encode(pairs);
+  }
+
   function _pairsOne(
     address h,
     uint256 aid
@@ -145,6 +204,7 @@ contract FeeSharesMinterForkTest is Test {
       uint256 fees = hub.getAssetAccruedFees(i);
       if (fees == 0) continue;
       if (hub.previewAddByAssets(i, fees) == 0) continue;
+      if (!hub.getSpokeConfig(i, hub.getAssetConfig(i).feeReceiver).active) continue;
 
       uint256 ratio = fees.percentDivDown(added);
       if (ratio == 0) continue;

@@ -37,6 +37,24 @@ library MockHubHelpers {
     );
   }
 
+  function setFeeReceiver(address hub, uint256 assetId, address feeReceiver, bool active) internal {
+    IHub.AssetConfig memory assetConfig;
+    assetConfig.feeReceiver = feeReceiver;
+    VM.mockCall(
+      hub,
+      abi.encodeWithSelector(IHub.getAssetConfig.selector, assetId),
+      abi.encode(assetConfig)
+    );
+
+    IHub.SpokeConfig memory spokeConfig;
+    spokeConfig.active = active;
+    VM.mockCall(
+      hub,
+      abi.encodeWithSelector(IHub.getSpokeConfig.selector, assetId, feeReceiver),
+      abi.encode(spokeConfig)
+    );
+  }
+
   function expectMintFeeShares(address hub, uint256 assetId) internal {
     // mintFeeShares returns uint256 — mock must supply 32 bytes or the caller's decode reverts.
     VM.mockCall(
