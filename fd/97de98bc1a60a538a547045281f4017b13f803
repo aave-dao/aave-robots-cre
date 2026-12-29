@@ -1,0 +1,28 @@
+workflows/fee-shares-minter/tests/FeeSharesMinter.t.sol
+  s_8168c422a22247::t_b865e45c7a9931 36,43,264-271,555
+workflows/fee-shares-minter/tests/FeeSharesMinter.fork.t.sol
+  s_8168c422a22247::t_4462a6c2644bcc 204
+  s_8168c422a22247::t_4454575257cf19 128-183
+workflows/fee-shares-minter/tests/helpers/MockHubHelpers.sol
+  s_8168c422a22247::t_058e9785dd9815 40-57
+workflows/fee-shares-minter/src/FeeSharesMinter.sol
+  s_8168c422a22247::t_c2e113cd1fe00b 106-107,118,120-121
+workflows/fee-shares-minter/README.md
+  s_8168c422a22247::t_f278adc26a36d9 48,59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd97de98bc1a60a538a547045281f4017b13f803",
+  "prompts": {},
+  "sessions": {
+    "s_8168c422a22247": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52ad10e0-b14d-4c39-b380-b931d2bb1a14",
+        "model": "unknown"
+      },
+      "human_author": "Prince <sinhaprince013@gmail.com>"
+    }
+  }
+}
