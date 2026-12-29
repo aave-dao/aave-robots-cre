@@ -147,10 +147,13 @@ contract FeeSharesMinterForkTest is Test {
 
     assertFalse(minter.canMint(address(hub), assetId));
     (, bytes memory newPerformData) = minter.checkUpkeep(checkData);
-    assertEq(
-      abi.decode(newPerformData, (IFeeSharesMinter.HubAssetPair[])).length,
+    IFeeSharesMinter.HubAssetPair[] memory expectedPairs = new IFeeSharesMinter.HubAssetPair[](
       pairs.length - 1
     );
+    for (uint256 i = 0; i < expectedPairs.length; i++) {
+      expectedPairs[i] = pairs[i + 1];
+    }
+    assertEq(newPerformData, abi.encode(expectedPairs));
 
     // the report still includes the deactivated asset
     vm.prank(anyone);
