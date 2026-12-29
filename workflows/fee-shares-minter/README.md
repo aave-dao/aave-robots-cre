@@ -15,7 +15,9 @@ fee-shares-minter/
 │   └── helpers/
 │       └── MockHubHelpers.sol
 ├── scripts/
-│   └── DeployFeeSharesMinter.s.sol # stand-alone forge deploy
+│   ├── DeployFeeSharesMinter.s.sol # stand-alone forge deploy
+│   └── devnet/
+│       └── ConfigureAllHubs.s.sol  # Tenderly devnet setup (role + thresholds)
 └── offchain/                       # CRE workflow — see offchain/README.md
 ```
 
@@ -23,8 +25,8 @@ fee-shares-minter/
 
 `FeeSharesMinter` implements [`IAaveCREReceiver`](../shared/src/IAaveCREReceiver.sol):
 
-- `checkUpkeep((hub, assetId)) → (canMint, sameBytes)` — read-only probe used by the off-chain workflow.
-- `onReport(metadata, (hub, assetId))` — calls `IHub(hub).mintFeeShares(assetId)` when the threshold is crossed.
+- `checkUpkeep((hub, assetId)[]) → (upkeepNeeded, mintablePairs)` — read-only probe used by the off-chain workflow, returns only the pairs that can be minted.
+- `onReport(metadata, (hub, assetId)[])` — calls `IHub(hub).mintFeeShares(assetId)` for each pair that passes `_canMint` and skips the rest. Reverts with `ConditionsNotMet` if none pass.
 
 `onReport` is intentionally **permissionless**: `metadata` (workflow id / owner / name) and `msg.sender` (the forwarder) are both ignored. Justification — the underlying action is already gated by:
 
@@ -34,14 +36,15 @@ fee-shares-minter/
 
 ### State
 
-- `_feesToAssetsThreshold[hub][assetId]` — per-(hub, asset) BPS threshold (`PercentageMath.PERCENTAGE_FACTOR` max; 0 disables minting).
-- Set via `updateFeesToAssetsThreshold(hub, assetId, feesToAssetsThreshold)` — owner-only, validates that the asset is listed on the hub.
+- `_feesToAssetsThreshold[hub][assetId]` — per-(hub, asset) BPS threshold (`PercentageMath.PERCENTAGE_FACTOR` max; 0 means not configured, `DISABLED_THRESHOLD` means disabled).
+- Set via `updateFeesToAssetsThreshold(hub, assetId, feesToAssetsThreshold)` — owner-only, reverts if the threshold is 0 or above `PercentageMath.PERCENTAGE_FACTOR`, or if the asset is not listed on the hub.
+- Disabled via `disableFeeSharesMinting(hub, assetId)` — owner or guardian.
 
 ### Mint conditions (`_canMint`)
 
 Returns `true` only when **all** of:
 
-- Threshold is configured (non-zero).
+- Threshold is configured (non-zero) and not disabled.
 - `getAddedAssets(assetId) > 0`.
 - `getAssetAccruedFees(assetId) / getAddedAssets(assetId) ≥ threshold` (BPS).
 - `previewAddByAssets(assetId, accruedFees) > 0` (i.e. the mint would actually produce ≥ 1 share).
@@ -56,7 +59,7 @@ RPC_MAINNET=... forge test --match-contract 'FeeSharesMinterFork' -vvv --ffi    
 make test-offchain-fee-shares-minter                                                                  # CRE workflow (bun)
 ```
 
-The fork suite forks Ethereum mainnet against [`AaveV4EthereumHubs.CORE_HUB`](https://etherscan.io/address/0xCca852Bc40e560adC3b1Cc58CA5b55638ce826c9), grants `HUB_FEE_MINTER_ROLE` to a fresh minter via the live AccessManager admin, and exercises both the revert path (unconfigured asset → `ConditionsNotMet`) and the permissionless mint path (scans for an asset whose live ratio is mintable; skips if none is). It also checks that an asset with an inactive fee receiver is skipped without blocking the others. It skips entirely when `RPC_MAINNET` is unset.
+The fork suite forks Ethereum mainnet against [`AaveV4EthereumHubs.CORE_HUB`](https://etherscan.io/address/0xCca852Bc40e560adC3b1Cc58CA5b55638ce826c9), grants `HUB_FEE_MINTER_ROLE` to a fresh minter via the live AccessManager admin, and exercises both the revert path (unconfigured asset → `ConditionsNotMet`) and the permissionless mint path (scans for an asset whose live ratio is mintable; skips if none is). It also checks that an asset with an inactive fee receiver is skipped without blocking the others. It requires `RPC_MAINNET`.
 
 `workflow.test.ts` mocks the cre-sdk EVM client via `EvmMock` and drives `createTargetHandler` end-to-end for each branch (no upkeep, gas-estimate revert, happy path with a decoded `MintFeeShares` event, missing event, log from wrong address). Generic helpers used by the test (`encodeCheckUpkeepResult`, `mockLog`, `mockReceipt`) live in [`../shared/offchain/testing/mocks.ts`](../shared/offchain/testing/mocks.ts) and are reusable from any robot's offchain tests. Requires `bun` on PATH.
 
@@ -76,7 +79,7 @@ make deploy-fee-shares-minter env=Mainnet            # broadcast — prompts for
 
 1. Governance grants `HUB_FEE_MINTER_ROLE` (id `102`) to the deployed minter on the relevant AccessManager.
 2. Owner calls `updateFeesToAssetsThreshold(hub, assetId, feesToAssetsThreshold)` for each `(hub, asset)` pair to enable.
-3. Add the deployment + per-asset targets to [`offchain/config.production.json`](offchain/config.production.json) and (re)deploy the CRE workflow — see [`offchain/README.md`](offchain/README.md).
+3. Set `minter` in [`offchain/config.production.json`](offchain/config.production.json) to the deployed address and (re)deploy the CRE workflow — see [`offchain/README.md`](offchain/README.md).
 
 Post-deploy checks (substitute the deployed `<minter>`, the `<accessManager>`, and an enabled `<hub>`/`<assetId>`):
 
