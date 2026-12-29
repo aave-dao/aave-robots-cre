@@ -4,6 +4,7 @@ import {
   encodeCallMsg,
   getNetwork,
   handler,
+  hexToBase64,
   type Runtime,
 } from '@chainlink/cre-sdk';
 import {
@@ -68,7 +69,7 @@ function findMintFeeSharesEvents(
   hub: string,
 ): Map<string, MintFeeSharesArgs> {
   const events = new Map<string, MintFeeSharesArgs>();
-  const {receipt} = evmClient.getTransactionReceipt(runtime, {hash: txHash}).result();
+  const {receipt} = evmClient.getTransactionReceipt(runtime, {hash: hexToBase64(txHash)}).result();
   if (!receipt) return events;
 
   const hubLower = hub.toLowerCase();
@@ -121,11 +122,10 @@ export function runForTarget(
   runtime.log(`[${label}] mintable=${mintablePairs.length}/${assetCount}`);
 
   const txHash = submitReport(runtime, evmClient, target.minter, performData, label);
-  if (!txHash) {
-    return {minted: 0, skipped: Number(assetCount), assetCount};
-  }
-
-  const events = findMintFeeSharesEvents(runtime, evmClient, txHash, target.hub);
+  const events = txHash
+    ? findMintFeeSharesEvents(runtime, evmClient, txHash, target.hub)
+    : new Map<string, MintFeeSharesArgs>();
+  const unminted: HubAssetPair[] = [];
   for (const pair of mintablePairs) {
     const sublabel = `${label}:asset=${pair.assetId}`;
     const event = events.get(pair.assetId.toString());
@@ -138,8 +138,21 @@ export function runForTarget(
           ` | tx=${txHash}`,
       );
     } else {
-      runtime.log(`[${sublabel}] in mintable set but no MintFeeShares event found in tx ${txHash}`);
+      runtime.log(`[${sublabel}] in mintable set but no MintFeeShares event found | tx=${txHash}`);
+      unminted.push(pair);
     }
+  }
+
+  // `onReport` is permissionless, so someone else may have minted these in the meantime.
+  const stillNeeded =
+    unminted.length > 0
+      ? shouldSubmit(runtime, evmClient, target.minter, encodePairs(unminted), label)
+      : null;
+  if (stillNeeded) {
+    const assetIds = decodePairs(stillNeeded).map((pair) => pair.assetId);
+    throw new Error(
+      `mint failed and still needed for assets ${assetIds.join(', ')} (tx=${txHash})`,
+    );
   }
 
   const minted = events.size;
@@ -155,8 +168,7 @@ export const createTargetHandler = (network: NetworkConfig, target: Target) => {
       isTestnet: network.isTestnet,
     });
     if (!cre_network) {
-      runtime.log(`[${label}] network not found — skipping`);
-      return 'Network not found';
+      throw new Error(`[${label}] network not found`);
     }
     const evmClient = new cre.capabilities.EVMClient(cre_network.chainSelector.selector);
 
@@ -165,7 +177,7 @@ export const createTargetHandler = (network: NetworkConfig, target: Target) => {
       return `evaluated ${res.assetCount} assets, minted ${res.minted}, skipped ${res.skipped}`;
     } catch (e) {
       runtime.log(`[${label}] failed: ${e}`);
-      return 'Processing failed';
+      throw e;
     }
   };
 };

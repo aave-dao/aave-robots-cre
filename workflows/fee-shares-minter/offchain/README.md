@@ -1,10 +1,13 @@
 # FeeSharesMinter — CRE workflow
 
-Off-chain workflow that drives the [`FeeSharesMinter`](../src/FeeSharesMinter.sol) on-chain robot. On every cron tick, for each configured `(minter, hub, assetId)` target:
+Off-chain workflow that drives the [`FeeSharesMinter`](../src/FeeSharesMinter.sol) on-chain robot. On every cron tick, for each Aave V4 Hub on each configured chain:
 
-1. Call `checkUpkeep(abi.encode(hub, assetId))` on the robot.
-2. If `upkeepNeeded === true`, estimate gas for `onReport` (skip on revert).
-3. Sign the returned `performData` and call `writeReport(receiver=minter, report)`.
+1. Read the Hub's `getAssetCount()` and call `checkUpkeep` on the robot with a `(hub, assetId)` pair for every asset.
+2. If `upkeepNeeded === true`, estimate gas for `onReport`.
+3. Sign the returned `performData`, which holds only the mintable pairs, and send them in one `writeReport(receiver=minter, report)`.
+4. Log the `MintFeeShares` event of each minted asset.
+
+If a mint fails and `checkUpkeep` still returns the asset, the handler throws and CRE marks the execution as failed. It also throws if a read fails.
 
 Because `FeeSharesMinter.onReport` is **permissionless**, no `MailboxCRE` intermediary is needed — the report is delivered directly to the robot.
 
@@ -14,28 +17,25 @@ The on-chain ABI is sourced from a checked-in `as const` TypeScript file at [`wo
 
 ```jsonc
 {
-  "schedule": "*/5 * * * *",
+  "schedule": "0 11 * * *", // cron expression
   "evms": [
     {
       "chainName": "ethereum-mainnet",
-      "targets": [
-        {
-          "minter": "0x...", // deployed FeeSharesMinter address
-          "hub": "0x...", // Aave V4 Hub to mint on (e.g. CORE_HUB)
-          "assetId": 0, // asset id within that Hub
-        },
-      ],
+      "isTestnet": false,
+      "minter": "0x...", // deployed FeeSharesMinter address
     },
   ],
 }
 ```
 
-Add one entry to `targets` per `(hub, assetId)` pair you want to monitor. The same workflow handles multiple targets and multiple chains.
+Add one entry to `evms` per chain. A chain with an empty `minter` is skipped.
+
+Hubs are not configured here: they come from `ALL_HUBS` in the address book, through [`addresses.ts`](../../shared/offchain/addresses.ts). To pick up a new Hub, bump `lib/aave-helpers`. Assets without a threshold on the minter are not minted.
 
 ## Local commands
 
 ```bash
-# install offchain deps (uses repo-root .npmrc — 7-day maturity gate + exact pins)
+# install offchain deps (uses repo-root .npmrc — 30-day maturity gate + exact pins)
 cd workflows/fee-shares-minter/offchain
 npm install
 npm run typecheck
@@ -46,7 +46,7 @@ npm run typecheck
 Run from the repository's `workflows/` directory (where `project.yaml` lives):
 
 ```bash
-cre workflow simulate ./fee-shares-minter/offchain --target=staging-settings
+cre workflow simulate ./fee-shares-minter/offchain --target=devnet-settings
 cre workflow deploy   ./fee-shares-minter/offchain --target=production-settings
 ```
 

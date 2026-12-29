@@ -13,7 +13,7 @@ import {IAaveCREReceiverABI} from './abi/IAaveCREReceiver';
 type EvmClient = InstanceType<typeof cre.capabilities.EVMClient>;
 
 /// Calls `checkUpkeep(checkData)` on the robot. Returns `performData` if the
-/// robot wants `onReport` submitted this tick, or `null` if not.
+/// robot wants `onReport` submitted this tick, or `null` if not. Throws if the check itself fails.
 export function shouldSubmit<TConfig>(
   runtime: Runtime<TConfig>,
   evmClient: EvmClient,
@@ -26,21 +26,14 @@ export function shouldSubmit<TConfig>(
     functionName: 'checkUpkeep',
     args: [checkData],
   });
-  let data: Hex;
-  try {
-    const call = evmClient
-      .callContract(runtime, {
-        call: encodeCallMsg({from: zeroAddress, to: robotAddress as Hex, data: calldata}),
-      })
-      .result();
-    data = bytesToHex(call.data);
-  } catch (e) {
-    runtime.log(`[${label}] checkUpkeep reverted — skipping: ${e}`);
-    return null;
-  }
+  const call = evmClient
+    .callContract(runtime, {
+      call: encodeCallMsg({from: zeroAddress, to: robotAddress as Hex, data: calldata}),
+    })
+    .result();
+  const data = bytesToHex(call.data);
   if (data === '0x') {
-    runtime.log(`[${label}] checkUpkeep returned empty data — skipping`);
-    return null;
+    throw new Error('checkUpkeep returned empty data');
   }
 
   const [upkeepNeeded, performData] = decodeFunctionResult({
