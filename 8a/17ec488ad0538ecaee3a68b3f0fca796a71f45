@@ -1,0 +1,27 @@
+workflows/fee-shares-minter/offchain/workflow.test.ts
+  s_db1c945011c5d5::t_8fbbbe56b8b035 77-86,99-112,115,125-159,170-178,212,215,220-222,225-227
+  s_db1c945011c5d5::t_9acdab2eb8df52 5
+workflows/fee-shares-minter/offchain/workflow.ts
+  s_db1c945011c5d5::t_8fbbbe56b8b035 125-128,141-142,146-157,171,180
+  s_db1c945011c5d5::t_4d066377a6e7c8 7,72
+workflows/shared/offchain/checkUpkeep.ts
+  s_db1c945011c5d5::t_8fbbbe56b8b035 16,29-34,36
+workflows/fee-shares-minter/offchain/README.md
+  s_db1c945011c5d5::t_33ec23f9150387 3,5-10,20,24-25,31-33,38,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8a17ec488ad0538ecaee3a68b3f0fca796a71f45",
+  "prompts": {},
+  "sessions": {
+    "s_db1c945011c5d5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "20e7d9e8-5ca5-4f5f-8d71-1bf6d626ba7a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "AyushKaul <ayushk.kaul3@gmail.com>"
+    }
+  }
+}
