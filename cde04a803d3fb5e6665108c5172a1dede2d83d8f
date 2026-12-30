@@ -1,0 +1,20 @@
+workflows/fee-shares-minter/README.md
+  s_8168c422a22247::t_7a26eab4b8cef0 18-20
+  s_8168c422a22247::t_339dd29213d565 28-29,39-41,47,62,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cde04a803d3fb5e6665108c5172a1dede2d83d8f",
+  "prompts": {},
+  "sessions": {
+    "s_8168c422a22247": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "52ad10e0-b14d-4c39-b380-b931d2bb1a14",
+        "model": "unknown"
+      },
+      "human_author": "Prince <sinhaprince013@gmail.com>"
+    }
+  }
+}
