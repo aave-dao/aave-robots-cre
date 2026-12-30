@@ -2,6 +2,7 @@ import {describe, expect} from 'bun:test';
 import {TxStatus, getNetwork} from '@chainlink/cre-sdk';
 import {EvmMock, newTestRuntime, test} from '@chainlink/cre-sdk/test';
 import {
+  bytesToHex,
   encodeAbiParameters,
   encodeEventTopics,
   hexToBytes,
@@ -73,7 +74,16 @@ describe('fee-shares-minter workflow', () => {
     expect(handle(runtime as never)).toBe('evaluated 3 assets, minted 0, skipped 3');
   });
 
-  test('skips submission when checkUpkeep reverts', () => {
+  test('fails when the hub read reverts', () => {
+    const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
+    evmMock.callContract = () => {
+      throw new Error('getAssetCount reverted');
+    };
+
+    expect(() => handle(makeRuntime() as never)).toThrow('getAssetCount reverted');
+  });
+
+  test('fails when checkUpkeep reverts', () => {
     const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
     let firstCall = true;
     evmMock.callContract = (req: never) => {
@@ -86,14 +96,25 @@ describe('fee-shares-minter workflow', () => {
       throw new Error('checkUpkeep reverted');
     };
 
-    const runtime = makeRuntime();
-    expect(handle(runtime as never)).toBe('evaluated 2 assets, minted 0, skipped 2');
-    expect(
-      runtime.getLogs().find((l) => l.includes('checkUpkeep reverted — skipping')),
-    ).toBeDefined();
+    expect(() => handle(makeRuntime() as never)).toThrow('checkUpkeep reverted');
   });
 
-  test('counts submission-skipped when estimateGas reverts', () => {
+  test('fails when checkUpkeep returns empty data', () => {
+    const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
+    const readHub = dispatchCallContract({getAssetCount: () => 2n});
+    let firstCall = true;
+    evmMock.callContract = (req: never) => {
+      if (!firstCall) return {data: new Uint8Array(0)};
+      firstCall = false;
+      return readHub(req as Parameters<typeof readHub>[0]);
+    };
+
+    expect(() => handle(makeRuntime() as never)).toThrow(
+      `[${CHAIN_NAME}:${HUB}] checkUpkeep returned empty data`,
+    );
+  });
+
+  test('fails when estimateGas reverts and the mint is still needed', () => {
     const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
     evmMock.callContract = dispatchCallContract({
       getAssetCount: () => 2n,
@@ -103,8 +124,41 @@ describe('fee-shares-minter workflow', () => {
       throw new Error('reverted');
     };
 
-    const runtime = makeRuntime();
-    expect(handle(runtime as never)).toBe('evaluated 2 assets, minted 0, skipped 2');
+    expect(() => handle(makeRuntime() as never)).toThrow(
+      'mint failed and still needed for assets 0, 1',
+    );
+  });
+
+  test('fails when the tx reverts and the mint is still needed', () => {
+    const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
+    evmMock.callContract = dispatchCallContract({
+      getAssetCount: () => 1n,
+      checkUpkeep: (pairs) => ({upkeepNeeded: true, mintable: pairs}),
+    });
+    evmMock.estimateGas = () => ({gas: 100_000n});
+    evmMock.writeReport = () => ({txStatus: TxStatus.REVERTED, errorMessage: 'reverted'});
+
+    expect(() => handle(makeRuntime() as never)).toThrow(
+      'mint failed and still needed for assets 0',
+    );
+  });
+
+  test('succeeds when the submission fails but the mint is no longer needed', () => {
+    const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
+    let checks = 0;
+    evmMock.callContract = dispatchCallContract({
+      getAssetCount: () => 2n,
+      checkUpkeep: (pairs) =>
+        checks++ === 0
+          ? {upkeepNeeded: true, mintable: pairs}
+          : {upkeepNeeded: false, mintable: []},
+    });
+    evmMock.estimateGas = () => {
+      throw new Error('reverted');
+    };
+
+    expect(handle(makeRuntime() as never)).toBe('evaluated 2 assets, minted 0, skipped 2');
+    expect(checks).toBe(2);
   });
 
   test('submits one batched tx and parses MintFeeShares for every mintable asset', () => {
@@ -115,12 +169,15 @@ describe('fee-shares-minter workflow', () => {
     });
     evmMock.estimateGas = () => ({gas: 100_000n});
     evmMock.writeReport = () => ({txStatus: TxStatus.SUCCESS, txHash: hexToBytes(TX_HASH)});
-    evmMock.getTransactionReceipt = () => ({
-      receipt: mockReceipt({
-        txHash: TX_HASH,
-        logs: [mintFeeSharesLog(0n, 100n, 200n), mintFeeSharesLog(1n, 101n, 201n)],
-      }),
-    });
+    evmMock.getTransactionReceipt = ({hash}) => {
+      expect(bytesToHex(hash)).toBe(TX_HASH);
+      return {
+        receipt: mockReceipt({
+          txHash: TX_HASH,
+          logs: [mintFeeSharesLog(0n, 100n, 200n), mintFeeSharesLog(1n, 101n, 201n)],
+        }),
+      };
+    };
 
     const runtime = makeRuntime();
     expect(handle(runtime as never)).toBe('evaluated 2 assets, minted 2, skipped 0');
@@ -154,18 +211,22 @@ describe('fee-shares-minter workflow', () => {
     expect(runtime.getLogs().find((l) => l.includes('mintable=2/3'))).toBeDefined();
   });
 
-  test('logs "no MintFeeShares" when expected event is missing from receipt', () => {
+  test('fails when an expected event is missing and the mint is still needed', () => {
     const evmMock = EvmMock.testInstance(CHAIN_SELECTOR);
     evmMock.callContract = dispatchCallContract({
-      getAssetCount: () => 1n,
+      getAssetCount: () => 2n,
       checkUpkeep: (pairs) => ({upkeepNeeded: true, mintable: pairs}),
     });
     evmMock.estimateGas = () => ({gas: 100_000n});
     evmMock.writeReport = () => ({txStatus: TxStatus.SUCCESS, txHash: hexToBytes(TX_HASH)});
-    evmMock.getTransactionReceipt = () => ({receipt: mockReceipt({txHash: TX_HASH})});
+    evmMock.getTransactionReceipt = () => ({
+      receipt: mockReceipt({txHash: TX_HASH, logs: [mintFeeSharesLog(0n, 1n, 1n)]}),
+    });
 
     const runtime = makeRuntime();
-    expect(handle(runtime as never)).toBe('evaluated 1 assets, minted 0, skipped 1');
+    expect(() => handle(runtime as never)).toThrow(
+      `[${CHAIN_NAME}:${HUB}] mint failed and still needed for assets 1 (tx=${TX_HASH})`,
+    );
     expect(runtime.getLogs().find((l) => l.includes('no MintFeeShares event found'))).toBeDefined();
   });
 });
