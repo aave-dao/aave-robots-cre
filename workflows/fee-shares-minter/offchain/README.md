@@ -28,7 +28,7 @@ The on-chain ABI is sourced from a checked-in `as const` TypeScript file at [`wo
 }
 ```
 
-Add one entry to `evms` per chain. A chain with an empty `minter` is skipped.
+Add one entry to `evms` per chain. A chain with an empty `minter`, or one missing from `addresses.ts`, is skipped.
 
 Hubs are not configured here: they come from `ALL_HUBS` in the address book, through [`addresses.ts`](../../shared/offchain/addresses.ts). To pick up a new Hub, bump `lib/aave-helpers`. Assets without a threshold on the minter are not minted.
 
