@@ -1,0 +1,25 @@
+workflows/fee-shares-minter/offchain/workflow.test.ts
+  s_8fb708d3652b07::t_d36016cfe2149a 112-114,228
+README.md
+  s_8fb708d3652b07::t_d36016cfe2149a 61
+workflows/shared/offchain/checkUpkeep.ts
+  s_8fb708d3652b07::t_d36016cfe2149a 36
+workflows/fee-shares-minter/offchain/workflow.ts
+  s_8fb708d3652b07::t_d36016cfe2149a 154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "27c82df1edf0fdd7c7e674fc9fe11677a87fe6b4",
+  "prompts": {},
+  "sessions": {
+    "s_8fb708d3652b07": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39e1ccb5-48c0-43a9-954a-5ea7ed541b4d",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "AyushKaul <ayushk.kaul3@gmail.com>"
+    }
+  }
+}
