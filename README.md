@@ -58,7 +58,7 @@ Solidity dependencies come through [`aave-helpers`](https://github.com/aave-dao/
 git submodule update --init --recursive
 ```
 
-### npm — 7-day maturity gate + exact pins
+### npm — 30-day maturity gate + exact pins
 
 [`.npmrc`](./.npmrc) enforces:
 

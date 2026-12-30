@@ -151,7 +151,7 @@ export function runForTarget(
   if (stillNeeded) {
     const assetIds = decodePairs(stillNeeded).map((pair) => pair.assetId);
     throw new Error(
-      `mint failed and still needed for assets ${assetIds.join(', ')} (tx=${txHash})`,
+      `[${label}] mint failed and still needed for assets ${assetIds.join(', ')} (tx=${txHash})`,
     );
   }
 

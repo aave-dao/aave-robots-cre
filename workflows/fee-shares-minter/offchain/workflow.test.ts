@@ -109,7 +109,9 @@ describe('fee-shares-minter workflow', () => {
       return readHub(req as Parameters<typeof readHub>[0]);
     };
 
-    expect(() => handle(makeRuntime() as never)).toThrow('checkUpkeep returned empty data');
+    expect(() => handle(makeRuntime() as never)).toThrow(
+      `[${CHAIN_NAME}:${HUB}] checkUpkeep returned empty data`,
+    );
   });
 
   test('fails when estimateGas reverts and the mint is still needed', () => {
@@ -223,7 +225,7 @@ describe('fee-shares-minter workflow', () => {
 
     const runtime = makeRuntime();
     expect(() => handle(runtime as never)).toThrow(
-      `mint failed and still needed for assets 1 (tx=${TX_HASH})`,
+      `[${CHAIN_NAME}:${HUB}] mint failed and still needed for assets 1 (tx=${TX_HASH})`,
     );
     expect(runtime.getLogs().find((l) => l.includes('no MintFeeShares event found'))).toBeDefined();
   });

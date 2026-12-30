@@ -33,7 +33,7 @@ export function shouldSubmit<TConfig>(
     .result();
   const data = bytesToHex(call.data);
   if (data === '0x') {
-    throw new Error('checkUpkeep returned empty data');
+    throw new Error(`[${label}] checkUpkeep returned empty data`);
   }
 
   const [upkeepNeeded, performData] = decodeFunctionResult({
